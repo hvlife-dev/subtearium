@@ -1,10 +1,26 @@
+use crate::server::evaluator::search_single;
+use crate::server::misc::is_synced;
+use crate::server::misc::log;
+use crate::server::state::{AppState, SongStatus};
 use futures::stream::{self, StreamExt};
+use lofty::file::FileType;
 use std::path::Path;
 use walkdir::{DirEntry, WalkDir};
-use crate::server::state::{AppState, SongStatus};
-use crate::server::misc::is_synced;
-use crate::server::evaluator::search_single;
-use crate::server::misc::log;
+
+/// Returns true if `path` has an audio extension supported by `lofty`.
+/// Uses `FileType::from_ext` (case-insensitive) plus container-probed audio extensions
+/// (`adts`, `oga`) handled via `Probe::guess_file_type`.
+pub fn is_supported_audio(path: &Path) -> bool {
+    let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+        return false;
+    };
+
+    if FileType::from_ext(ext).is_some() {
+        return true;
+    }
+
+    matches!(ext.to_ascii_lowercase().as_str(), "adts" | "oga")
+}
 
 // remove key from library, if physical song disappeared
 pub fn cleanup(state: &AppState) {
@@ -29,28 +45,18 @@ pub fn cleanup(state: &AppState) {
 
 // walk through every file in a library
 pub async fn update_library(root_path: &str, state: &AppState, search_new: bool) {
-    let allowed = [
-        "aac", "adts", // "3qp", "adif", "m4a", "m4b", "m4p", "m4r", 
-        "mp3", "mp4",
-        "ape",
-        "aiff", "aif", "aifc",
-        "flac",
-        "mpc", "mpp", // "mp+",
-        "opus",
-        "ogg", "spx", "oga",
-        "wav", "wv", "wvc",
-    ];
     let concurrency_limit = 4;
     let base_client = if search_new {
         Some(state.read().unwrap().client.clone())
     } else {
         None
     };
-    
-    let walker = WalkDir::new(root_path).into_iter()
+
+    let walker = WalkDir::new(root_path)
+        .into_iter()
         .filter_map(|e| e.ok())
         .filter(|e| e.path().is_file())
-        .filter(|e| allowed.contains(&e.path().extension().and_then(|e| e.to_str()).unwrap_or("nil")));
+        .filter(|e| is_supported_audio(e.path()));
 
     stream::iter(walker)
         .for_each_concurrent(concurrency_limit, |e| {
@@ -133,4 +139,37 @@ pub async fn save_library(state: &AppState) -> bool {
     
     log(state, 3, "Saving service state failed");
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_supported_audio;
+    use std::path::Path;
+
+    #[test]
+    fn recognizes_lofty_and_probed_audio_extensions_case_insensitively() {
+        for ext in [
+            "aac", "adts", "aiff", "aif", "afc", "aifc", "ape", "flac", "mp3", "mp2", "mp1",
+            "mp4", "m4a", "m4b", "m4p", "m4r", "m4v", "3gp", "mpc", "mp+", "mpp", "ogg", "oga",
+            "opus", "spx", "wav", "wave", "wv", "FLAC", "MP3", "M4A", "OGA", "ADTS",
+        ] {
+            let file = format!("track.{ext}");
+            assert!(
+                is_supported_audio(Path::new(&file)),
+                "expected {file} to be supported"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_non_audio_and_sidecar_extensions() {
+        for ext in ["lrc", "txt", "jpg", "png", "wvc", "cue", "nfo", "m3u"] {
+            let file = format!("track.{ext}");
+            assert!(
+                !is_supported_audio(Path::new(&file)),
+                "expected {file} to be rejected"
+            );
+        }
+        assert!(!is_supported_audio(Path::new("no_extension")));
+    }
 }

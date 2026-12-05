@@ -148,8 +148,11 @@ pub async fn handle_song(state: &AppState, client: &Client, path: PathBuf) -> st
     // to avoid blocking tokio with slow drives
     let path_clone = path.clone();
     let blocking_result = tokio::task::spawn_blocking(move || {
-        lofty::read_from_path(&path_clone)
-    }).await;
+        lofty::probe::Probe::open(&path_clone)?
+            .guess_file_type()?
+            .read()
+    })
+    .await;
     let tag = match blocking_result {
         Ok(Ok(t)) => t, // Thread joined and file readed
         _ => {
