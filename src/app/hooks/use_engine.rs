@@ -13,6 +13,7 @@ pub struct EngineController {
     pub set_savetrig: Callback<bool>,
     pub set_enable_synced: Callback<bool>,
     pub set_enable_plain: Callback<bool>,
+    pub set_plain_as_txt: Callback<bool>,
     pub offset_lyric: Callback<(String, f32)>,
     pub toggle_lock: Callback<String>,
 }
@@ -106,6 +107,16 @@ pub fn use_engine() -> EngineController {
         });
         set_timeout(move || status.refetch(), std::time::Duration::from_millis(200));
     });
+
+    let set_plain_as_txt = Callback::new(move |new_val: bool| {
+        dispatch.dispatch(EngineCommand::PlainAsTxt(new_val));
+        status.update(|data| {
+            if let Some(Ok(state)) = data {
+                state.plain_as_txt = new_val;
+            }
+        });
+        set_timeout(move || status.refetch(), std::time::Duration::from_millis(200));
+    });
     
     let offset_lyric = Callback::new(move |(path, offset): (String, f32)| {
         dispatch.dispatch(EngineCommand::OffsetLyric(path, offset));
@@ -126,6 +137,7 @@ pub fn use_engine() -> EngineController {
         set_savetrig,
         set_enable_synced,
         set_enable_plain,
+        set_plain_as_txt,
         offset_lyric,
         toggle_lock
     }

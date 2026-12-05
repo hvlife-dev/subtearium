@@ -3,7 +3,7 @@ use std::fs::{self, File};
 use std::io::{self, BufRead};
 use std::path::Path;
 
-use crate::server::state::{write_state, AppState};
+use crate::server::state::{write_state, AppState, SongStatus};
 
 pub fn log(state: &AppState, level: u8, msg: &str) {
     println!("{}", msg);
@@ -81,6 +81,40 @@ pub fn is_synced(path: &Path) -> bool {
         .any(|line| is_synced_line(&line))
 }
 
+/// Detects the current lyric status for an audio track based on sidecar `.lrc` and `.txt` files.
+pub fn detect_lyric_status(audio_path: &Path) -> SongStatus {
+    let lrc_path = audio_path.with_extension("lrc");
+    if lrc_path.exists() {
+        if is_synced(&lrc_path) {
+            SongStatus::Synced
+        } else {
+            SongStatus::Plain
+        }
+    } else if audio_path.with_extension("txt").exists() {
+        SongStatus::Plain
+    } else {
+        SongStatus::Unaccounted
+    }
+}
+
+/// Losslessly renames an existing plain lyric file between `.lrc` and `.txt` to match `plain_as_txt`.
+/// Never touches synced `.lrc` files and never overwrites an already-existing target file.
+/// Returns `true` if a file was renamed.
+pub fn sync_plain_lyric_extension(audio_path: &Path, plain_as_txt: bool) -> bool {
+    let lrc_path = audio_path.with_extension("lrc");
+    let txt_path = audio_path.with_extension("txt");
+
+    if plain_as_txt {
+        if lrc_path.exists() && !txt_path.exists() && !is_synced(&lrc_path) {
+            return fs::rename(&lrc_path, &txt_path).is_ok();
+        }
+    } else if txt_path.exists() && !lrc_path.exists() {
+        return fs::rename(&txt_path, &lrc_path).is_ok();
+    }
+
+    false
+}
+
 pub fn shift_lrc_content(content: &str, offset_sec: f32) -> String {
     let mut result = String::with_capacity(content.len());
 
@@ -115,7 +149,20 @@ pub fn shift_lrc_timestamps(filepath: &str, offset_sec: f32) -> Result<(), Strin
 
 #[cfg(test)]
 mod tests {
-    use super::{is_synced_line, shift_lrc_content};
+    use super::{detect_lyric_status, is_synced_line, shift_lrc_content, sync_plain_lyric_extension};
+    use crate::server::state::SongStatus;
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn make_temp_dir(name: &str) -> std::path::PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("subtearium_{name}_{nanos}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
 
     #[test]
     fn detects_valid_synced_lrc_lines_and_rejects_false_positives() {
@@ -146,5 +193,38 @@ mod tests {
             shifted_neg,
             "[ti:Test]\n[00:57.50]Rollover\n[00:07.50][01:08.00]Chorus\n[00:00.00]Clamp\n"
         );
+    }
+
+    #[test]
+    fn detects_and_syncs_plain_txt_and_lrc_without_touching_synced_lrc() {
+        let dir = make_temp_dir("plain_txt");
+        let song = dir.join("track.flac");
+        let lrc = dir.join("track.lrc");
+        let txt = dir.join("track.txt");
+
+        assert_eq!(detect_lyric_status(&song), SongStatus::Unaccounted);
+
+        // Plain .lrc -> converted to .txt when plain_as_txt = true
+        fs::write(&lrc, "Just plain lyrics\nLine two\n").unwrap();
+        assert_eq!(detect_lyric_status(&song), SongStatus::Plain);
+        assert!(sync_plain_lyric_extension(&song, true));
+        assert!(!lrc.exists());
+        assert!(txt.exists());
+        assert_eq!(detect_lyric_status(&song), SongStatus::Plain);
+
+        // Plain .txt -> converted back to .lrc when plain_as_txt = false
+        assert!(sync_plain_lyric_extension(&song, false));
+        assert!(lrc.exists());
+        assert!(!txt.exists());
+        assert_eq!(detect_lyric_status(&song), SongStatus::Plain);
+
+        // Synced .lrc -> never renamed when plain_as_txt = true
+        fs::write(&lrc, "[00:05.00]Synced line\n").unwrap();
+        assert_eq!(detect_lyric_status(&song), SongStatus::Synced);
+        assert!(!sync_plain_lyric_extension(&song, true));
+        assert!(lrc.exists());
+        assert!(!txt.exists());
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -27,6 +27,7 @@ pub enum EngineCommand {
     SaveTrig(bool),
     EnableSynced(bool),
     EnablePlain(bool),
+    PlainAsTxt(bool),
     OffsetLyric(String, f32),
     ToggleLock(String),
 }
@@ -40,6 +41,7 @@ pub struct GlobalState {
     pub nuke: bool,
     pub enable_synced: bool,
     pub enable_plain: bool,
+    pub plain_as_txt: bool,
 
     pub songs_amount: i32,
     pub songs_synced: i32,
@@ -89,6 +91,7 @@ impl Default for GlobalState {
             nuke: false,
             enable_synced: true,
             enable_plain: true,
+            plain_as_txt: false,
 
             #[cfg(feature = "ssr")]
             pending_offsets: VecDeque::new(),

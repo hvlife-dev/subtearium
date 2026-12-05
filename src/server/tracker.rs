@@ -1,8 +1,9 @@
 use crate::server::evaluator::search_single;
-use crate::server::misc::{is_synced, log};
+use crate::server::misc::{detect_lyric_status, log, sync_plain_lyric_extension};
 use crate::server::state::{read_state, write_state, AppState, SongStatus};
 use futures::stream::{self, StreamExt};
 use lofty::file::FileType;
+use std::collections::HashSet;
 use std::path::Path;
 use walkdir::WalkDir;
 
@@ -45,35 +46,64 @@ pub async fn cleanup(state: &AppState) {
 // walk through every file in a library
 pub async fn update_library(root_path: &str, state: &AppState, search_new: bool) {
     let concurrency_limit = 4;
-    let base_client = if search_new {
-        Some(read_state(state).client.clone())
-    } else {
-        None
+    let (base_client, active, plain_as_txt, locked_paths) = {
+        let data = read_state(state);
+        let client = if search_new {
+            Some(data.client.clone())
+        } else {
+            None
+        };
+        let locked: HashSet<String> = data
+            .library
+            .iter()
+            .filter_map(|(path, status)| {
+                if *status == SongStatus::Locked {
+                    Some(path.clone())
+                } else {
+                    None
+                }
+            })
+            .collect();
+        (client, data.active, data.plain_as_txt, locked)
     };
 
     let root = root_path.to_string();
-    let scanned_entries = tokio::task::spawn_blocking(move || {
-        WalkDir::new(root)
+    let (scanned_entries, migrated_count) = tokio::task::spawn_blocking(move || {
+        let mut migrated = 0usize;
+        let entries = WalkDir::new(root)
             .into_iter()
             .filter_map(|e| e.ok())
             .filter(|e| e.path().is_file())
             .filter(|e| is_supported_audio(e.path()))
             .filter_map(|e| {
-                let path_str = e.path().to_str()?.to_string();
-                let lrc_path = e.path().with_extension("lrc");
-                let status = if !lrc_path.exists() {
-                    SongStatus::Unaccounted
-                } else if is_synced(&lrc_path) {
-                    SongStatus::Synced
-                } else {
-                    SongStatus::Plain
-                };
+                let path = e.path();
+                let path_str = path.to_str()?.to_string();
+                if active
+                    && !locked_paths.contains(&path_str)
+                    && sync_plain_lyric_extension(path, plain_as_txt)
+                {
+                    migrated += 1;
+                }
+                let status = detect_lyric_status(path);
                 Some((path_str, status))
             })
-            .collect::<Vec<_>>()
+            .collect::<Vec<_>>();
+        (entries, migrated)
     })
     .await
     .unwrap_or_default();
+
+    if migrated_count > 0 {
+        let target_ext = if plain_as_txt { ".txt" } else { ".lrc" };
+        log(
+            state,
+            1,
+            &format!(
+                "Converted {} plain lyric file(s) to {}",
+                migrated_count, target_ext
+            ),
+        );
+    }
 
     let mut new_paths = Vec::new();
     {

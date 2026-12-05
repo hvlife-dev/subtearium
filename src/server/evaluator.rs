@@ -1,5 +1,5 @@
 use crate::server::calls::get_lyric;
-use crate::server::misc::{is_synced, log, shift_lrc_timestamps};
+use crate::server::misc::{detect_lyric_status, is_synced, log, shift_lrc_timestamps};
 use crate::server::state::{read_state, write_state, AppState, SongStatus};
 use futures::stream::{self, StreamExt};
 use lofty::file::{AudioFile, TaggedFileExt};
@@ -41,15 +41,9 @@ pub async fn lock_lrc(state: &AppState, path: String) {
     if current_status == SongStatus::Locked {
         let path_clone = path.clone();
         let new_status = tokio::task::spawn_blocking(move || {
-            let lrc_path = PathBuf::from(&path_clone).with_extension("lrc");
-            if lrc_path.exists() {
-                if is_synced(&lrc_path) {
-                    SongStatus::Synced
-                } else {
-                    SongStatus::Plain
-                }
-            } else {
-                SongStatus::NoResult
+            match detect_lyric_status(PathBuf::from(&path_clone).as_path()) {
+                SongStatus::Unaccounted => SongStatus::NoResult,
+                status => status,
             }
         })
         .await
@@ -176,9 +170,9 @@ pub async fn handle_song(
     client: &Client,
     path: PathBuf,
 ) -> std::io::Result<SongStatus> {
-    let (enable_synced, enable_plain) = {
+    let (enable_synced, enable_plain, plain_as_txt) = {
         let data = read_state(state);
-        (data.enable_synced, data.enable_plain)
+        (data.enable_synced, data.enable_plain, data.plain_as_txt)
     };
 
     if !enable_synced && !enable_plain {
@@ -282,8 +276,12 @@ pub async fn handle_song(
                 .as_deref()
                 .filter(|s| !s.trim().is_empty());
 
+            let lrc_path = path.with_extension("lrc");
+            let txt_path = path.with_extension("txt");
+
             if enable_synced && let Some(lyrics) = synced {
-                fs::write(path.with_extension("lrc"), lyrics.as_bytes()).await?;
+                fs::write(&lrc_path, lyrics.as_bytes()).await?;
+                let _ = fs::remove_file(&txt_path).await;
                 log(
                     state,
                     0,
@@ -294,7 +292,23 @@ pub async fn handle_song(
                 );
                 Ok(SongStatus::Synced)
             } else if enable_plain && let Some(lyrics) = plain {
-                fs::write(path.with_extension("lrc"), lyrics.as_bytes()).await?;
+                if plain_as_txt {
+                    fs::write(&txt_path, lyrics.as_bytes()).await?;
+                    // Remove any old plain .lrc so players that prefer .lrc don't ignore .txt.
+                    // Never remove a synced .lrc.
+                    let lrc_check = lrc_path.clone();
+                    let remove_plain_lrc = tokio::task::spawn_blocking(move || {
+                        lrc_check.exists() && !is_synced(&lrc_check)
+                    })
+                    .await
+                    .unwrap_or(false);
+                    if remove_plain_lrc {
+                        let _ = fs::remove_file(&lrc_path).await;
+                    }
+                } else {
+                    fs::write(&lrc_path, lyrics.as_bytes()).await?;
+                    let _ = fs::remove_file(&txt_path).await;
+                }
                 log(
                     state,
                     0,
