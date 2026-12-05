@@ -32,12 +32,12 @@ pub fn LiveLogViewer(
     });
 
     view! {
-        <div 
-            node_ref=log_ref 
+        <div
+            node_ref=log_ref
             class="code-block log-viewer-scroll"
             on:scroll=on_scroll
         >
-            <div style="display: flex; flex-direction: column;">
+            <div class="log-lines">
                 {move || logs.get().into_iter().map(|line| view! {
                     <div class="log-line">
                         <span class="prompt">"> "</span>

@@ -79,8 +79,8 @@ pub fn Navbar() -> impl IntoView {
                 </div>
             </nav>
 
-            <main class="main-content" style="display: flex; flex-direction: column;">
-                <div style="flex-grow: 1;">
+            <main class="main-content">
+                <div class="main-body">
                     <Outlet/>
                 </div>
                 <Footer />

@@ -19,7 +19,6 @@ $color-bg-input:   #282C34;
 
 $color-fg-primary: #A0A8CD;
 $color-fg-muted:   #6A7077;
-// $color-fg-muted:   #4A5057;
 $color-fg-light:   #ECEFF4;
 
 $color-red:        #EE6D85;
@@ -107,7 +106,8 @@ input[type="number"] {
 
 .sidebar {
   position: relative;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   width: 250px;
   background-color: $color-bg-surface;
   border-right: 1px solid $color-bg-lighter;
@@ -115,7 +115,6 @@ input[type="number"] {
   flex-direction: column;
   padding: 1.5rem 1rem;
   flex-shrink: 0;
-  overflow-y: auto; 
   z-index: 1;
 
   &::before {
@@ -137,7 +136,6 @@ input[type="number"] {
     height: 3rem;
     width: auto;
     padding-left: 0.5rem;
-    // filter: drop-shadow(0 0 8px rgba($color-cyan, 0.4));
   }
 }
 
@@ -189,6 +187,10 @@ input[type="number"] {
   flex-direction: column;
 }
 
+.main-body {
+  flex-grow: 1;
+}
+
 .page-container {
   padding: 2rem;
   max-width: 1000px;
@@ -212,51 +214,78 @@ input[type="number"] {
   }
 }
 
-.panel-divider {
-  border: 0;
-  border-top: 1px solid $color-bg-overlay;
-  margin: 1.5rem 0;
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
 }
 
-.btn-primary {
+.btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background-color: $color-purple;
-  color: $color-bg-base;
   padding: 0.6rem 1.2rem;
   border-radius: 4px;
   font-weight: 700;
   cursor: pointer;
   border: 1px solid transparent;
   transition: all 0.2s ease;
-  width: 100%;
-  
+
   &:hover {
-    background-color: color.adjust($color-purple, $lightness: 5%);
     transform: translateY(-1px);
   }
-  
+
   &:active {
     transform: translateY(0);
   }
 
   &:disabled {
-    opacity: 0.8;
+    opacity: 0.5;
     cursor: not-allowed;
     transform: none;
   }
+}
 
-  &.success {
-    background-color: $color-green !important;
-    border-color: $color-green !important;
-    color: $color-bg-base !important;
-    cursor: default;
-    box-shadow: none;
-    
-    &:hover {
-      transform: none;
-    }
+.btn-full {
+  width: 100%;
+}
+
+.btn-primary {
+  background-color: $color-purple;
+  color: $color-bg-base;
+
+  &:hover:not(:disabled) {
+    background-color: color.adjust($color-purple, $lightness: 5%);
+  }
+}
+
+.btn-danger {
+  background-color: $color-red;
+  color: $color-bg-base;
+
+  &:hover:not(:disabled) {
+    background-color: color.adjust($color-red, $lightness: 5%);
+  }
+}
+
+.btn-outline {
+  background: transparent;
+  border-color: $color-fg-muted;
+  color: $color-fg-primary;
+
+  &:hover:not(:disabled) {
+    background: rgba($color-fg-muted, 0.2);
+  }
+}
+
+.btn-warning-outline {
+  background: transparent;
+  border-color: $color-yellow;
+  color: $color-yellow;
+
+  &:hover:not(:disabled) {
+    background: rgba($color-yellow, 0.1);
   }
 }
 
@@ -269,17 +298,18 @@ input[type="number"] {
   color: $color-fg-primary;
   margin-bottom: 1rem;
   font-family: $font-mono;
-  
-  .keyword { color: $color-red; }
-  .string  { color: $color-green; }
-  .func    { color: $color-blue; }
 }
 
 .log-viewer-scroll {
   min-height: 100px;
   max-height: 600px;
-  overflow-y: auto; 
-  display: flex; 
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.log-lines {
+  display: flex;
   flex-direction: column;
 }
 
@@ -390,16 +420,15 @@ input[type="number"] {
 
 .toggle-row {
   display: flex;
-  flex-wrap: wrap; 
-  gap: 1.5rem;     
+  flex-wrap: wrap;
+  gap: 1.5rem;
   margin-bottom: 1.5rem;
-  align-items: end; 
-  padding-left: 2rem;
+  align-items: end;
 
   > .form-group {
-    flex: 1;            
-    min-width: 140px;   
-    margin-bottom: 0;   
+    flex: 1;
+    min-width: 160px;
+    margin-bottom: 0;
   }
 }
 
@@ -588,10 +617,6 @@ input[type="number"] {
 
   &:hover {
     color: $color-purple;
-    
-    .icon {
-      transform: scale(1.2);
-    }
   }
 }
 
@@ -786,9 +811,16 @@ input[type="number"] {
   border-radius: 8px;
   border: 1px solid $color-purple;
   width: 450px;
-  max-width: 90%;
+  max-width: 92%;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
   animation: modal-pop 0.2s ease-out;
+
+  &.modal-wide {
+    width: 780px;
+  }
 }
 
 .modal-title {
@@ -807,7 +839,7 @@ input[type="number"] {
   padding: 1rem;
   border-radius: 6px;
   margin-bottom: 1.5rem;
-  
+
   strong {
     font-weight: 700;
   }
@@ -821,35 +853,25 @@ input[type="number"] {
     color: $color-yellow;
     background: rgba($color-yellow, 0.1);
   }
+
+  &.success {
+    color: $color-green;
+    background: rgba($color-green, 0.1);
+  }
+
+  &.info {
+    color: $color-blue;
+    background: rgba($color-blue, 0.1);
+  }
 }
 
 .modal-actions {
   display: flex;
   gap: 1rem;
-  margin-top: 2rem;
-  
+  margin-top: 1.5rem;
+
   .flex-1 { flex: 1; }
   .flex-2 { flex: 2; }
-}
-
-.btn-outline {
-  background: transparent;
-  border: 1px solid $color-fg-muted;
-  color: $color-fg-primary;
-  
-  &:hover {
-    background: rgba($color-fg-muted, 0.2);
-  }
-}
-
-.btn-warning-outline {
-  background: transparent;
-  border: 1px solid $color-yellow;
-  color: $color-yellow;
-
-  &:hover {
-    background: rgba($color-yellow, 0.1);
-  }
 }
 
 @keyframes modal-pop {

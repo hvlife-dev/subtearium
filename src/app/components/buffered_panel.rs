@@ -10,7 +10,7 @@ pub fn BufferedPanel(
 ) -> impl IntoView {
     view! {
         <div class="card">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <div class="panel-header">
                 <h3>{title}</h3>
             </div>
 
@@ -18,9 +18,8 @@ pub fn BufferedPanel(
 
             <Divider/>
 
-            <button 
-                class="btn-primary"
-                style="width: 100%;"
+            <button
+                class="btn btn-primary btn-full"
                 on:click=move |_| on_apply.run(())
             >
                 "APPLY CHANGES"

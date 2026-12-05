@@ -204,7 +204,7 @@ pub fn LibraryExplorer(
                 }>
                     <div class="library-load-more">
                         <button
-                            class="btn-primary btn-outline"
+                            class="btn btn-outline btn-full"
                             on:click=move |_| set_visible_limit.update(|n| *n += PAGE_STEP)
                         >
                             {move || {
