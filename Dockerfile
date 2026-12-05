@@ -1,4 +1,4 @@
-FROM rustlang/rust:nightly-alpine as builder
+FROM rustlang/rust:nightly-alpine AS builder
 
 RUN apk update && \
     apk add --no-cache bash curl npm libc-dev binaryen
@@ -7,16 +7,18 @@ RUN npm install -g sass
 
 RUN curl --proto '=https' --tlsv1.3 -LsSf https://github.com/leptos-rs/cargo-leptos/releases/latest/download/cargo-leptos-installer.sh | sh
 
-# Add the WASM target
+WORKDIR /work
+COPY rust-toolchain.toml .
+
+# Add the WASM target for the configured toolchain
 RUN rustup target add wasm32-unknown-unknown
 
-WORKDIR /work
 COPY . .
 
 RUN cargo leptos build --release -vv
 
 # FROM rustlang/rust:nightly-alpine as runner
-FROM alpine:latest as runner
+FROM alpine:latest AS runner
 
 WORKDIR /app
 
