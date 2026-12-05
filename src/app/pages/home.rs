@@ -16,8 +16,13 @@ pub fn HomePage() -> impl IntoView {
         engine.status.get().and_then(|res| res.ok())
     });
 
-    let is_running_sig = Signal::derive(move || current_data.get().map(|d| d.is_api_running).unwrap_or(false));
-    let logs_sig = Signal::derive(move || current_data.get().map(|d| d.logs).unwrap_or_default());
+    let is_running_sig = Memo::new(move |_| {
+        current_data
+            .get()
+            .map(|d| d.is_api_running)
+            .unwrap_or(false)
+    });
+    let logs_sig = Memo::new(move |_| current_data.get().map(|d| d.logs).unwrap_or_default());
 
     view! {
         <div class="page-container">

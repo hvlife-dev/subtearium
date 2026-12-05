@@ -28,9 +28,16 @@ pub fn is_supported_audio(path: &Path) -> bool {
 
 // remove key from library, if physical song disappeared
 pub async fn cleanup(state: &AppState) {
-    let paths_to_check: Vec<String> = { read_state(state).library.keys().cloned().collect() };
+    let (workdir, paths_to_check): (String, Vec<String>) = {
+        let data = read_state(state);
+        (data.workdir.clone(), data.library.keys().cloned().collect())
+    };
 
     let missing_paths = tokio::task::spawn_blocking(move || {
+        // Guard against temporarily unmounted/disconnected network shares wiping the library state.
+        if !Path::new(&workdir).exists() {
+            return Vec::new();
+        }
         paths_to_check
             .into_iter()
             .filter(|path| !Path::new(path).exists())
@@ -44,6 +51,7 @@ pub async fn cleanup(state: &AppState) {
         for path in missing_paths {
             data.library.remove(&path);
         }
+        data.library.shrink_to_fit();
         data.library_version = data.library_version.wrapping_add(1);
     }
 }

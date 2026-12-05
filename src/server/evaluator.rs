@@ -185,7 +185,9 @@ pub async fn handle_song(
     // to avoid blocking tokio with slow drives
     let path_clone = path.clone();
     let blocking_result = tokio::task::spawn_blocking(move || {
+        let parse_options = lofty::config::ParseOptions::new().read_cover_art(false);
         lofty::probe::Probe::open(&path_clone)?
+            .options(parse_options)
             .guess_file_type()?
             .read()
     })

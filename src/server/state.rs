@@ -170,7 +170,10 @@ impl GlobalState {
 impl Default for GlobalState {
     fn default() -> Self {
         let client = reqwest::Client::builder()
+            .connect_timeout(std::time::Duration::from_secs(10))
             .timeout(std::time::Duration::from_secs(15))
+            .pool_idle_timeout(std::time::Duration::from_secs(30))
+            .pool_max_idle_per_host(4)
             .user_agent(format!(
                 "Subtearium/{} (https://github.com/hvlife-dev/subtearium)",
                 env!("CARGO_PKG_VERSION")
