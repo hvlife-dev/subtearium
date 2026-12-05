@@ -24,7 +24,11 @@ pub fn log(state: &AppState, level: u8, msg: &str) {
 
     if level > 0 {
         data.toast_counter += 1;
-        data.latest_toast = Some((level, msg.to_string()));
+        let id = data.toast_counter;
+        data.toasts.push_back((id, level, msg.to_string()));
+        if data.toasts.len() > 32 {
+            data.toasts.pop_front();
+        }
     }
 }
 

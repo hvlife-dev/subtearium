@@ -4,11 +4,13 @@ use chrono::{Local, Timelike};
 #[cfg(feature = "ssr")]
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
+#[cfg(feature = "ssr")]
+use std::collections::HashMap;
 #[cfg(feature = "ssr")]
 use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SongStatus {
     Unaccounted = 0,
     TagErr = 1,
@@ -19,19 +21,51 @@ pub enum SongStatus {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SettingsUpdate {
+    pub workdir: String,
+    pub interval: i32,
+    pub enable_synced: bool,
+    pub enable_plain: bool,
+    pub plain_as_txt: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum EngineCommand {
-    Workdir(String),
-    Interval(i32),
     Active(bool),
     Nuke(bool),
-    SaveTrig(bool),
-    EnableSynced(bool),
-    EnablePlain(bool),
-    PlainAsTxt(bool),
+    UpdateSettings(SettingsUpdate),
     OffsetLyric(String, f32),
     ToggleLock(String),
 }
 
+/// Lightweight status payload polled by the UI without transmitting the full library map.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct EngineSummary {
+    pub workdir: String,
+    pub interval: i32,
+    pub active: bool,
+    pub nuke: bool,
+    pub enable_synced: bool,
+    pub enable_plain: bool,
+    pub plain_as_txt: bool,
+
+    pub songs_amount: i32,
+    pub songs_synced: i32,
+    pub songs_plain: i32,
+    pub songs_noresult: i32,
+    pub songs_tagerr: i32,
+    pub songs_unaccounted: i32,
+    pub songs_locked: i32,
+
+    pub scan_time: DateTime<Utc>,
+    pub logs: VecDeque<String>,
+    pub toast_counter: usize,
+    pub toasts: Vec<(usize, u8, String)>,
+    pub is_api_running: bool,
+    pub library_version: u64,
+}
+
+#[cfg(feature = "ssr")]
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct GlobalState {
@@ -55,26 +89,55 @@ pub struct GlobalState {
     pub library: HashMap<String, SongStatus>,
     pub logs: VecDeque<String>,
 
-    #[cfg(feature = "ssr")]
     #[serde(skip)]
     pub pending_offsets: VecDeque<(String, f32)>,
-    #[cfg(feature = "ssr")]
     #[serde(skip)]
     pub pending_locks: VecDeque<String>,
-
+    #[serde(skip)]
     pub save_trig: bool,
+    #[serde(skip)]
     pub toast_counter: usize,
-    pub latest_toast: Option<(u8, String)>,
+    #[serde(skip)]
+    pub toasts: VecDeque<(usize, u8, String)>,
+    #[serde(skip)]
     pub is_api_running: bool,
-
-    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    pub library_version: u64,
     #[serde(skip)]
     pub client: Client,
 }
 
+#[cfg(feature = "ssr")]
+impl GlobalState {
+    pub fn to_summary(&self) -> EngineSummary {
+        EngineSummary {
+            workdir: self.workdir.clone(),
+            interval: self.interval,
+            active: self.active,
+            nuke: self.nuke,
+            enable_synced: self.enable_synced,
+            enable_plain: self.enable_plain,
+            plain_as_txt: self.plain_as_txt,
+            songs_amount: self.songs_amount,
+            songs_synced: self.songs_synced,
+            songs_plain: self.songs_plain,
+            songs_noresult: self.songs_noresult,
+            songs_tagerr: self.songs_tagerr,
+            songs_unaccounted: self.songs_unaccounted,
+            songs_locked: self.songs_locked,
+            scan_time: self.scan_time,
+            logs: self.logs.clone(),
+            toast_counter: self.toast_counter,
+            toasts: self.toasts.iter().cloned().collect(),
+            is_api_running: self.is_api_running,
+            library_version: self.library_version,
+        }
+    }
+}
+
+#[cfg(feature = "ssr")]
 impl Default for GlobalState {
     fn default() -> Self {
-        #[cfg(feature = "ssr")]
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(15))
             .user_agent(format!(
@@ -93,9 +156,7 @@ impl Default for GlobalState {
             enable_plain: true,
             plain_as_txt: false,
 
-            #[cfg(feature = "ssr")]
             pending_offsets: VecDeque::new(),
-            #[cfg(feature = "ssr")]
             pending_locks: VecDeque::new(),
             save_trig: false,
 
@@ -112,10 +173,10 @@ impl Default for GlobalState {
             logs: VecDeque::new(),
 
             toast_counter: 0,
-            latest_toast: None,
+            toasts: VecDeque::new(),
             is_api_running: false,
+            library_version: 0,
 
-            #[cfg(feature = "ssr")]
             client,
         }
     }
@@ -197,8 +258,9 @@ pub fn init_state() -> AppState {
 
     state.is_api_running = false;
     state.toast_counter = 0;
-    state.latest_toast = None;
+    state.toasts.clear();
     state.save_trig = false;
+    state.library_version = 1;
 
     Arc::new(RwLock::new(state))
 }

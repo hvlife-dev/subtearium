@@ -1,6 +1,6 @@
 use leptos::prelude::*;
 use crate::app::components::divider::Divider;
-use crate::server::state::GlobalState;
+use crate::server::state::{EngineSummary, SettingsUpdate};
 use crate::app::hooks::use_engine::{
     use_engine,
     EngineController
@@ -16,7 +16,7 @@ use crate::app::components::{
 pub fn Settings() -> impl IntoView {
     let engine = use_engine();
 
-    let form_latch = RwSignal::new(None::<GlobalState>);
+    let form_latch = RwSignal::new(None::<EngineSummary>);
     Effect::new(move |_| {
         if let Some(Ok(data)) = engine.status.get()
             && form_latch.get_untracked().is_none() {
@@ -97,12 +97,13 @@ fn BufferedForm(
         <BufferedPanel 
             title="Settings"
             on_apply=move |_| {
-                engine.set_workdir.run(workdir_buf.get());
-                engine.set_interval.run(interval_buf.get());
-                engine.set_enable_synced.run(enable_synced_buf.get());
-                engine.set_enable_plain.run(enable_plain_buf.get());
-                engine.set_plain_as_txt.run(plain_as_txt_buf.get());
-                engine.set_savetrig.run(true);
+                engine.update_settings.run(SettingsUpdate {
+                    workdir: workdir_buf.get(),
+                    interval: interval_buf.get(),
+                    enable_synced: enable_synced_buf.get(),
+                    enable_plain: enable_plain_buf.get(),
+                    plain_as_txt: plain_as_txt_buf.get(),
+                });
             }
         >
             <TextInput 

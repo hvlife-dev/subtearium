@@ -40,6 +40,7 @@ pub async fn cleanup(state: &AppState) {
         for path in missing_paths {
             data.library.remove(&path);
         }
+        data.library_version = data.library_version.wrapping_add(1);
     }
 }
 
@@ -108,6 +109,7 @@ pub async fn update_library(root_path: &str, state: &AppState, search_new: bool)
     let mut new_paths = Vec::new();
     {
         let mut data = write_state(state);
+        let mut changed = false;
         for (path, status) in scanned_entries {
             if let Some(existing) = data.library.get_mut(&path) {
                 if *existing == SongStatus::Locked {
@@ -123,11 +125,16 @@ pub async fn update_library(root_path: &str, state: &AppState, search_new: bool)
 
                 if *existing != status {
                     *existing = status;
+                    changed = true;
                 }
             } else {
                 data.library.insert(path.clone(), status);
                 new_paths.push(path);
+                changed = true;
             }
+        }
+        if changed {
+            data.library_version = data.library_version.wrapping_add(1);
         }
     }
 

@@ -1,29 +1,47 @@
-use leptos::prelude::*;
-use crate::server::state::GlobalState;
-use crate::app::hooks::use_engine::use_engine;
 use crate::app::components::library_explorer::LibraryExplorer;
+use crate::app::hooks::use_engine::use_engine;
+use crate::server::api::get_library;
+use leptos::prelude::*;
 
 #[component]
 pub fn Status() -> impl IntoView {
     let engine = use_engine();
 
-    let form_latch = RwSignal::new(None::<GlobalState>);
-    Effect::new(move |_| {
-        if let Some(Ok(data)) = engine.status.get()
-            && form_latch.get_untracked().is_none() {
-                form_latch.set(Some(data));
-            }
+    let library_version = Memo::new(move |_| {
+        engine
+            .status
+            .get()
+            .and_then(|res| res.ok())
+            .map(|d| d.library_version)
+            .unwrap_or(0)
     });
+
+    let library_res = Resource::new(
+        move || library_version.get(),
+        |_| async move { get_library().await },
+    );
+
+    let library_sig = Signal::derive(move || {
+        library_res
+            .get()
+            .and_then(|res| res.ok())
+            .unwrap_or_default()
+    });
+
+    let has_loaded = Signal::derive(move || library_res.get().is_some());
 
     view! {
         <div class="page-container">
-            <Transition fallback=|| "Loading Settings...">
-                {move || form_latch.get().map(|data| view! {
-                    <LibraryExplorer 
-                        library=data.library
-                        engine=engine.clone()
+            <Transition fallback=|| view! { <div>"Loading Library..."</div> }>
+                <Show
+                    when=move || has_loaded.get()
+                    fallback=|| view! { <div>"Loading Library..."</div> }
+                >
+                    <LibraryExplorer
+                        library=library_sig
+                        engine=engine
                     />
-                })}
+                </Show>
             </Transition>
         </div>
     }

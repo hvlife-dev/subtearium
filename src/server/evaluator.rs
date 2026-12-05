@@ -52,6 +52,7 @@ pub async fn lock_lrc(state: &AppState, path: String) {
         {
             let mut data = write_state(state);
             data.library.insert(path.clone(), new_status);
+            data.library_version = data.library_version.wrapping_add(1);
             data.save_trig = true;
         }
         log(state, 1, &format!("Unlocked: {}", path));
@@ -59,6 +60,7 @@ pub async fn lock_lrc(state: &AppState, path: String) {
         {
             let mut data = write_state(state);
             data.library.insert(path.clone(), SongStatus::Locked);
+            data.library_version = data.library_version.wrapping_add(1);
             data.save_trig = true;
         }
         log(state, 1, &format!("Locked: {}", path));
@@ -159,6 +161,7 @@ pub async fn search_single(state: &AppState, client: &Client, path: &str) -> std
                 SongStatus::Synced => data.songs_synced += 1,
                 SongStatus::Locked => data.songs_locked += 1,
             }
+            data.library_version = data.library_version.wrapping_add(1);
         }
     }
 
