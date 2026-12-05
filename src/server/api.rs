@@ -48,10 +48,10 @@ pub async fn send_command(cmd: EngineCommand) -> Result<(), ServerFnError> {
             data.enable_plain = v;
         },
         EngineCommand::OffsetLyric(path, offset) => {
-            data.offset_lyric = Some((path, offset));
+            data.pending_offsets.push_back((path, offset));
         },
         EngineCommand::ToggleLock(v) => {
-            data.toggle_lock = Some(v);
+            data.pending_locks.push_back(v);
         },
     }
 

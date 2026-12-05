@@ -6,7 +6,7 @@ use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 #[cfg(feature = "ssr")]
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SongStatus {
@@ -53,8 +53,13 @@ pub struct GlobalState {
     pub library: HashMap<String, SongStatus>,
     pub logs: VecDeque<String>,
 
-    pub offset_lyric: Option<(String, f32)>,
-    pub toggle_lock: Option<String>,
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    pub pending_offsets: VecDeque<(String, f32)>,
+    #[cfg(feature = "ssr")]
+    #[serde(skip)]
+    pub pending_locks: VecDeque<String>,
+
     pub save_trig: bool,
     pub toast_counter: usize,
     pub latest_toast: Option<(u8, String)>,
@@ -85,8 +90,10 @@ impl Default for GlobalState {
             enable_synced: true,
             enable_plain: true,
 
-            offset_lyric: None,
-            toggle_lock: None,
+            #[cfg(feature = "ssr")]
+            pending_offsets: VecDeque::new(),
+            #[cfg(feature = "ssr")]
+            pending_locks: VecDeque::new(),
             save_trig: false,
 
             songs_amount: 0,
@@ -115,6 +122,16 @@ impl Default for GlobalState {
 pub type AppState = Arc<RwLock<GlobalState>>;
 
 #[cfg(feature = "ssr")]
+pub fn read_state(state: &AppState) -> RwLockReadGuard<'_, GlobalState> {
+    state.read().unwrap_or_else(|e| e.into_inner())
+}
+
+#[cfg(feature = "ssr")]
+pub fn write_state(state: &AppState) -> RwLockWriteGuard<'_, GlobalState> {
+    state.write().unwrap_or_else(|e| e.into_inner())
+}
+
+#[cfg(feature = "ssr")]
 pub struct ScannerGuard {
     state: AppState,
 }
@@ -122,7 +139,7 @@ pub struct ScannerGuard {
 #[cfg(feature = "ssr")]
 impl ScannerGuard {
     pub fn try_claim(state: AppState) -> Option<Self> {
-        let mut data = state.write().unwrap();
+        let mut data = write_state(&state);
         if !data.is_api_running {
             data.is_api_running = true;
             drop(data);
@@ -136,9 +153,8 @@ impl ScannerGuard {
 #[cfg(feature = "ssr")]
 impl Drop for ScannerGuard {
     fn drop(&mut self) {
-        if let Ok(mut data) = self.state.write() {
-            data.is_api_running = false;
-        }
+        let mut data = write_state(&self.state);
+        data.is_api_running = false;
     }
 }
 
@@ -146,15 +162,20 @@ impl Drop for ScannerGuard {
 pub fn init_state() -> AppState {
     let _ = std::fs::create_dir_all("data");
     let t = Local::now();
+    let db_path = std::path::Path::new("data/db.toml");
     let msg;
 
-    let mut state = if let Ok(toml_str) = std::fs::read_to_string("data/db.toml")
+    let mut state = if !db_path.exists() {
+        msg = "No existing service state found, starting fresh";
+        GlobalState::default()
+    } else if let Ok(toml_str) = std::fs::read_to_string(db_path)
         && let Ok(state) = toml::from_str::<GlobalState>(&toml_str)
     {
-        msg = "Service state succesfully loaded";
+        msg = "Service state successfully loaded";
         state
     } else {
-        msg = "Service state invalid, overwriting";
+        let _ = std::fs::copy(db_path, "data/db.toml.bak");
+        msg = "Service state invalid, backed up to data/db.toml.bak and reset";
         GlobalState::default()
     };
 

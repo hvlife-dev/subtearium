@@ -108,22 +108,12 @@ pub fn use_engine() -> EngineController {
     });
     
     let offset_lyric = Callback::new(move |(path, offset): (String, f32)| {
-        dispatch.dispatch(EngineCommand::OffsetLyric(path.clone(), offset));
-        status.update(|data| {
-            if let Some(Ok(state)) = data {
-                state.offset_lyric = Some((path, offset));
-            }
-        });
+        dispatch.dispatch(EngineCommand::OffsetLyric(path, offset));
         set_timeout(move || status.refetch(), std::time::Duration::from_millis(200));
     });
     
     let toggle_lock = Callback::new(move |path: String| {
-        dispatch.dispatch(EngineCommand::ToggleLock(path.clone()));
-        status.update(|data| {
-            if let Some(Ok(state)) = data {
-                state.toggle_lock = Some(path);
-            }
-        });
+        dispatch.dispatch(EngineCommand::ToggleLock(path));
         set_timeout(move || status.refetch(), std::time::Duration::from_millis(200));
     });
 
