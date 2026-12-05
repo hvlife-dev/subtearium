@@ -1,7 +1,12 @@
-use chrono::{DateTime, Local, Utc, Timelike};
+use chrono::{DateTime, Utc};
+#[cfg(feature = "ssr")]
+use chrono::{Local, Timelike};
+#[cfg(feature = "ssr")]
 use reqwest::Client;
-use serde::{Serialize, Deserialize};
-use std::{collections::{HashMap, VecDeque}, sync::{Arc, RwLock}};
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, VecDeque};
+#[cfg(feature = "ssr")]
+use std::sync::{Arc, RwLock};
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SongStatus {
@@ -35,7 +40,7 @@ pub struct GlobalState {
     pub nuke: bool,
     pub enable_synced: bool,
     pub enable_plain: bool,
-    
+
     pub songs_amount: i32,
     pub songs_synced: i32,
     pub songs_plain: i32,
@@ -47,29 +52,31 @@ pub struct GlobalState {
     pub scan_time: DateTime<Utc>,
     pub library: HashMap<String, SongStatus>,
     pub logs: VecDeque<String>,
-    
+
     pub offset_lyric: Option<(String, f32)>,
     pub toggle_lock: Option<String>,
     pub save_trig: bool,
     pub toast_counter: usize,
     pub latest_toast: Option<(u8, String)>,
     pub is_api_running: bool,
-    
+
+    #[cfg(feature = "ssr")]
     #[serde(skip)]
-    pub client: Client
+    pub client: Client,
 }
 
 impl Default for GlobalState {
     fn default() -> Self {
-        // should fix memory leak
         #[cfg(feature = "ssr")]
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(15))
+            .user_agent(format!(
+                "Subtearium/{} (https://github.com/hvlife-dev/subtearium)",
+                env!("CARGO_PKG_VERSION")
+            ))
             .build()
             .unwrap();
 
-        #[cfg(not(feature = "ssr"))]
-        let client = reqwest::Client::new();
         Self {
             workdir: "/music".to_string(),
             interval: 60,
@@ -77,7 +84,7 @@ impl Default for GlobalState {
             nuke: false,
             enable_synced: true,
             enable_plain: true,
-            
+
             offset_lyric: None,
             toggle_lock: None,
             save_trig: false,
@@ -93,21 +100,26 @@ impl Default for GlobalState {
             scan_time: Utc::now(),
             library: HashMap::new(),
             logs: VecDeque::new(),
-            
+
             toast_counter: 0,
             latest_toast: None,
             is_api_running: false,
-            
+
+            #[cfg(feature = "ssr")]
             client,
         }
     }
 }
 
+#[cfg(feature = "ssr")]
 pub type AppState = Arc<RwLock<GlobalState>>;
+
+#[cfg(feature = "ssr")]
 pub struct ScannerGuard {
     state: AppState,
 }
 
+#[cfg(feature = "ssr")]
 impl ScannerGuard {
     pub fn try_claim(state: AppState) -> Option<Self> {
         let mut data = state.write().unwrap();
@@ -121,6 +133,7 @@ impl ScannerGuard {
     }
 }
 
+#[cfg(feature = "ssr")]
 impl Drop for ScannerGuard {
     fn drop(&mut self) {
         if let Ok(mut data) = self.state.write() {
@@ -129,13 +142,13 @@ impl Drop for ScannerGuard {
     }
 }
 
+#[cfg(feature = "ssr")]
 pub fn init_state() -> AppState {
     let _ = std::fs::create_dir_all("data");
     let t = Local::now();
     let msg;
 
-    let mut state = if 
-        let Ok(toml_str) = std::fs::read_to_string("data/db.toml") 
+    let mut state = if let Ok(toml_str) = std::fs::read_to_string("data/db.toml")
         && let Ok(state) = toml::from_str::<GlobalState>(&toml_str)
     {
         msg = "Service state succesfully loaded";
@@ -145,8 +158,13 @@ pub fn init_state() -> AppState {
         GlobalState::default()
     };
 
-    let formatted_msg = format!("{:02}:{:02}:{:02} | {}", 
-        t.hour(), t.minute(), t.second(), msg);
+    let formatted_msg = format!(
+        "{:02}:{:02}:{:02} | {}",
+        t.hour(),
+        t.minute(),
+        t.second(),
+        msg
+    );
     println!("{}", formatted_msg);
     state.logs.push_back(formatted_msg);
     if state.logs.len() > 256 {
@@ -157,7 +175,6 @@ pub fn init_state() -> AppState {
     state.toast_counter = 0;
     state.latest_toast = None;
     state.save_trig = false;
-    
+
     Arc::new(RwLock::new(state))
 }
-

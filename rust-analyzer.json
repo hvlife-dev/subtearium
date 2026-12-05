@@ -3,8 +3,7 @@
     "features": ["ssr", "hydrate"]
   },
   "check": {
-    "features": ["ssr", "hydrate"],
-    // "command": "clippy"
+    "features": ["ssr", "hydrate"]
   },
   "procMacro": {
     "ignored": {
@@ -14,5 +13,5 @@
   "diagnostics": {
     "disabled": ["proc-macro-disabled", "unresolved-proc-macro", "macro-error"],
     "enableExperimental": true
-  },
+  }
 }

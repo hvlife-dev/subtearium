@@ -1,5 +1,4 @@
 use leptos::prelude::*;
-use gloo_timers::callback::Interval;
 use crate::server::api::{get_engine_status, send_command};
 use crate::server::state::{EngineCommand, GlobalState};
 
@@ -20,9 +19,13 @@ pub struct EngineController {
 
 pub fn use_engine() -> EngineController {
     let status = Resource::new(|| (), |_| async move { get_engine_status().await });
+    #[cfg(feature = "hydrate")]
     Effect::new(move |_| {
-        let handle = Interval::new(1000, move || status.refetch());
-        move || drop(handle)
+        if let Ok(handle) =
+            set_interval_with_handle(move || status.refetch(), std::time::Duration::from_secs(1))
+        {
+            on_cleanup(move || handle.clear());
+        }
     });
     let dispatch = Action::new(|cmd: &EngineCommand| {
         let cmd = cmd.clone();
