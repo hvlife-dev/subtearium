@@ -20,6 +20,37 @@ pub enum SongStatus {
     Locked = 5,
 }
 
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
+pub enum CleanupReason {
+    DuplicateSynced,
+    DuplicatePlain,
+    EmptyLyric,
+    OrphanedLrc,
+}
+
+impl CleanupReason {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::DuplicateSynced => "Duplicate (.txt with synced .lrc)",
+            Self::DuplicatePlain => "Duplicate plain lyric",
+            Self::EmptyLyric => "Empty lyric file",
+            Self::OrphanedLrc => "Orphaned .lrc",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CleanupCandidate {
+    pub path: String,
+    pub reason: CleanupReason,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CleanupResult {
+    pub removed: usize,
+    pub failed: usize,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SettingsUpdate {
     pub workdir: String,

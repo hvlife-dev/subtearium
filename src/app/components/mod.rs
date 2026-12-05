@@ -4,6 +4,7 @@ pub mod text;
 pub mod number;
 pub mod log_viewer;
 pub mod buffered_panel;
+pub mod cleanup_modal;
 pub mod stat_card;
 pub mod title_card;
 pub mod divider;

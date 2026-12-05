@@ -1,20 +1,19 @@
-use leptos::prelude::*;
-use crate::app::components::divider::Divider;
-use crate::server::state::{EngineSummary, SettingsUpdate};
-use crate::app::hooks::use_engine::{
-    use_engine,
-    EngineController
-};
 use crate::app::components::{
-    toggle::Toggle,
+    buffered_panel::BufferedPanel,
+    cleanup_modal::CleanupModal,
+    divider::Divider,
     number::NumberInput,
     text::TextInput,
-    buffered_panel::BufferedPanel,
+    toggle::Toggle,
 };
+use crate::app::hooks::use_engine::{use_engine, EngineController};
+use crate::server::state::{EngineSummary, SettingsUpdate};
+use leptos::prelude::*;
 
 #[component]
 pub fn Settings() -> impl IntoView {
     let engine = use_engine();
+    let (show_cleanup, set_show_cleanup) = signal(false);
 
     let form_latch = RwSignal::new(None::<EngineSummary>);
     Effect::new(move |_| {
@@ -48,6 +47,15 @@ pub fn Settings() -> impl IntoView {
                                 on_text="Scheduled"
                                 off_text="Recheck"
                             />
+                            <div class="form-group">
+                                <label>"Remove duplicate, empty & orphaned lyrics"</label>
+                                <button
+                                    class="btn-toggle btn-action-warning"
+                                    on:click=move |_| set_show_cleanup.set(true)
+                                >
+                                    "Cleanup"
+                                </button>
+                            </div>
                         </div>
 
                     }.into_any(),
@@ -70,10 +78,20 @@ pub fn Settings() -> impl IntoView {
                         initial_enable_synced=data.enable_synced
                         initial_enable_plain=data.enable_plain
                         initial_plain_as_txt=data.plain_as_txt
-                        engine=engine.clone() 
+                        engine=engine
                     />
                 })}
             </Transition>
+
+            <Show when=move || show_cleanup.get()>
+                <CleanupModal
+                    on_close=move |_| set_show_cleanup.set(false)
+                    on_complete=move |_| {
+                        set_show_cleanup.set(false);
+                        engine.status.refetch();
+                    }
+                />
+            </Show>
         </div>
     }
 }

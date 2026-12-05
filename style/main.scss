@@ -416,6 +416,17 @@ input[type="number"] {
       background-color: color.adjust($color-green, $lightness: 5%);
     }
   }
+
+  &.btn-action-warning {
+    border-color: $color-yellow;
+    color: $color-yellow;
+
+    &:hover {
+      background-color: rgba($color-yellow, 0.12);
+      border-color: $color-yellow;
+      color: $color-yellow;
+    }
+  }
 }
 
 .toggle-row {
@@ -874,6 +885,103 @@ input[type="number"] {
   .flex-2 { flex: 2; }
 }
 
+.cleanup-table-wrapper {
+  overflow-y: auto;
+  max-height: 45vh;
+  border: 1px solid $color-bg-lighter;
+  border-radius: 6px;
+  background-color: $color-bg-base;
+}
+
+.cleanup-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+
+  th, td {
+    padding: 0.6rem 0.75rem;
+    text-align: left;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    vertical-align: middle;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: $color-bg-lighter;
+    color: $color-fg-muted;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 700;
+  }
+
+  .col-check {
+    width: 40px;
+    text-align: center;
+  }
+
+  .col-file {
+    overflow: hidden;
+  }
+
+  .col-reason {
+    width: 210px;
+    white-space: nowrap;
+  }
+}
+
+.cleanup-row {
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+  }
+
+  &.is-excluded {
+    opacity: 0.45;
+  }
+}
+
+.cleanup-checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: $color-purple;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.cleanup-badge {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-family: $font-mono;
+  font-weight: 600;
+
+  &.badge-synced {
+    color: $color-green;
+    background: rgba($color-green, 0.12);
+  }
+
+  &.badge-plain {
+    color: $color-blue;
+    background: rgba($color-blue, 0.12);
+  }
+
+  &.badge-empty {
+    color: $color-yellow;
+    background: rgba($color-yellow, 0.12);
+  }
+
+  &.badge-orphan {
+    color: $color-red;
+    background: rgba($color-red, 0.12);
+  }
+}
+
 @keyframes modal-pop {
   0% { transform: translateY(20px); opacity: 0; }
   100% { transform: translateY(0); opacity: 1; }
@@ -1037,5 +1145,12 @@ input[type="number"] {
     bottom: 160px;
     right: 1rem;
     left: 1rem;
+  }
+
+  .cleanup-table {
+    .col-reason {
+      width: 130px;
+      white-space: normal;
+    }
   }
 }
